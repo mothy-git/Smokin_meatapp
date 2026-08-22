@@ -1,0 +1,17 @@
+{
+  "name": "Bull's Smoke Lab v1.1 \u2014 Pellet Edition",
+  "short_name": "Smoke Lab",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#11110f",
+  "theme_color": "#11110f",
+  "description": "Pellet-smoker cook planner with pitmaster methods, staged smoke plans and cook-management tips.",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

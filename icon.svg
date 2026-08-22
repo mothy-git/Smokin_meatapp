@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="112" fill="#11110f"/>
+<path d="M104 344c31-28 49-61 39-99 47 23 57 57 53 83 35-31 66-77 45-142 87 48 138 119 118 193-18 67-71 101-118 101-84 0-149-59-137-136z" fill="#e9732f"/>
+<text x="256" y="337" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="185" font-weight="900" fill="#11110f">B</text>
+</svg>

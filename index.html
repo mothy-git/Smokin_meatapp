@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=2.1">
+  <link rel="stylesheet" href="styles.css?v=2.2">
 </head>
 <body>
   <header class="topbar">
@@ -24,7 +24,7 @@
   <main>
     <section id="cook" class="view">
       <form id="form" class="form">
-        <fieldset class="smokers">
+        <fieldset class="pair">
           <legend>Which smoker?</legend>
           <label><input type="radio" name="smoker" value="pellet" checked><span><b>Woodwind Pro&nbsp;36</b><small>Pellets + Smoke Box</small></span></label>
           <label><input type="radio" name="smoker" value="weber"><span><b>Weber kettle</b><small>Charcoal + SnakePit</small></span></label>
@@ -45,6 +45,28 @@
           <div id="ways"></div>
         </fieldset>
 
+        <fieldset class="pair" id="restField">
+          <legend>How do you want to rest it?</legend>
+          <label><input type="radio" name="rest" value="normal" checked><span><b>Normal rest</b><small id="normalRest"></small></span></label>
+          <label><input type="radio" name="rest" value="oven"><span><b>Overnight</b><small>In the oven until morning</small></span></label>
+        </fieldset>
+
+        <fieldset class="pair" id="coolField">
+          <legend>Cooling it down to reheat another day?</legend>
+          <label><input type="radio" name="cool" value="no" checked><span><b>No</b><small>Eat it fresh</small></span></label>
+          <label><input type="radio" name="cool" value="yes"><span><b>Yes</b><small>Cool it, then reheat</small></span></label>
+        </fieldset>
+
+        <fieldset class="ways" id="heatField" hidden>
+          <legend>How will you reheat it?</legend>
+          <div id="heats"></div>
+        </fieldset>
+
+        <div class="field" id="offField" hidden>
+          <label for="off">When do you want it off the smoker?</label>
+          <input id="off" type="datetime-local">
+        </div>
+
         <div class="field" id="serveField">
           <label for="serve">When do you want to eat?</label>
           <input id="serve" type="datetime-local">
@@ -64,7 +86,8 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="methods.js?v=2.1"></script>
-  <script src="pit.js?v=2.1"></script>
+  <script src="methods.js?v=2.2"></script>
+  <script src="later.js?v=2.2"></script>
+  <script src="pit.js?v=2.2"></script>
 </body>
 </html>

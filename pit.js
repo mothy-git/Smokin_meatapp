@@ -26,16 +26,45 @@ function weberFire(m, max) { return m.pit > 150 ? "side" : max > 2 ? "snake" : m
 /* How far round to lay the snake. Generous, because running out is worse than leftovers. */
 const snakeFor = max => max > 9 ? {deg:310, words:"almost all the way round, leaving a hand-width gap"} : max > 6 ? {deg:240, words:"two-thirds of the way round"} : {deg:180, words:"half the way round"};
 
-function makePlan(cut, way, smoker, kg, serve) {
+const step5 = (t, f = Math.round) => new Date(f(t / (5 * MIN)) * 5 * MIN);
+/* Nobody wants a 4am job. Small hours get pushed to a civil time the same morning. */
+const notBefore = (h, d) => { const x = new Date(d); if (x.getHours() < h) x.setHours(h, 0, 0, 0); return x; };
+/* Same idea for thawing, but earlier: the night before. */
+const eveningBefore = d => { const x = new Date(d); if (x.getHours() < 8) { x.setDate(x.getDate() - 1); x.setHours(20, 0, 0, 0); } return x; };
+const daysApart = (a, b) => Math.round((new Date(b).setHours(0,0,0,0) - new Date(a).setHours(0,0,0,0)) / (24 * HOUR));
+
+/* later = {oven, cool, heat, off}. With a normal cook we work back from when you eat.
+   With an overnight rest or a reheat we work back from when you want it off the smoker. */
+function makePlan(cut, way, smoker, kg, serve, later = {}) {
   const m = methodFor(cut, way, smoker), [min, max] = cookTime(m, kg);
+  const hold = !!later.oven && canHold(m), cool = !!later.cool;
+  if (hold) m.done = Math.max(90, m.done - 4);
   const spare = max > 6 ? 1 : max > 3 ? .5 : .25;
   const warm = smoker === "weber" ? .75 : .5;
-  const off = new Date(Math.floor((serve - m.rest * HOUR) / (5 * MIN)) * 5 * MIN);
-  const on = new Date(Math.floor((off - (max + spare) * HOUR) / (5 * MIN)) * 5 * MIN);
-  return {cut, smoker, m, kg, min, max, serve, on, warm, spare,
-    light: new Date(+on - warm * HOUR),
-    check: new Date(Math.round((+on + min * HOUR) / (5 * MIN)) * 5 * MIN),
-    off, fire: smoker === "weber" ? weberFire(m, max) : null};
+  const off = hold || cool ? later.off : step5(serve - m.rest * HOUR, Math.floor);
+  const on = step5(off - (max + spare) * HOUR, Math.floor);
+  const p = {cut, smoker, m, kg, min, max, serve, on, warm, spare, light: new Date(+on - warm * HOUR), check: step5(+on + min * HOUR),
+    off, fire: smoker === "weber" ? weberFire(m, max) : null, hold:null, cool:null, problem:""};
+  if (hold) {
+    const into = new Date(+off + .5 * HOUR), out = cool ? notBefore(7, new Date(+into + HOLD.thenCool * HOUR)) : new Date(serve - .5 * HOUR);
+    const hours = (out - into) / HOUR;
+    p.hold = {into, out, hours, temp: hours > HOLD.shortHours ? HOLD.long : HOLD.short};
+    if (hours < 1) p.problem = "That's too soon after it comes off the smoker. Pick a later time, or use a normal rest.";
+    else if (hours > HOLD.maxHours) p.problem = `That's ${Math.round(hours)} hours in the oven, and it'll go mushy. Say yes to cooling it down and reheating instead.`;
+  }
+  if (cool) {
+    const kind = kindOf(m), c = COOL[kind], heats = REHEAT[kind], heat = heats[later.heat] ? later.heat : "oven", h = heats[heat];
+    const start = p.hold ? p.hold.out : new Date(+off + Math.min(m.rest, 1) * HOUR), cold = new Date(+start + c.hours * HOUR);
+    const days = daysApart(start, serve), lead = heat === "smoker" ? warm : .5;
+    const go = step5(serve - (h.time[1] + (h.time[1] > 1.5 ? .5 : .25) + .25) * HOUR, Math.floor);
+    /* A water bath only ever creeps up to its own temp, so aim a few degrees under. */
+    const aim = kind === "pieces" && m.safe !== "poultry" ? 71 : kind === "roast" && m.safe === "poultry" && heat !== "bath" ? 74 : heats.to;
+    p.cool = {kind, c, start, cold, days, freeze: days > LIMIT.fridgeDays, heat, h, to: heat === "bath" ? Math.max(LIMIT.hot, Math.min(aim, h.c - 4)) : aim,
+      preheat: new Date(go - lead * HOUR), go, check: step5(+go + h.time[0] * HOUR), thaw: eveningBefore(step5(go - 30 * HOUR))};
+    if (p.cool.preheat < cold) p.problem = `It won't be cold and reheated by then. The earliest is about ${clock(new Date(+serve + (cold - p.cool.preheat)))} ${day(new Date(+serve + (cold - p.cool.preheat)))}.`;
+    else if (days > LIMIT.freezeDays) p.problem = "That's more than 3 months away, which is too long even in the freezer.";
+  }
+  return p;
 }
 
 /* ---------- words ---------- */
@@ -145,29 +174,69 @@ function steps(p) {
     s.push({when:m.wrapAfter ? new Date(+p.on + m.wrapAfter * HOUR) : "Partway", t:"Wrap it", d:(lead ? lead + esc(m.wrap) : cap(esc(m.wrap))) + "." + late + oven});
   }
   if (m.sear) s.push({when:p.check, t:"Start checking, then sear", d:`At about ${T(m.sear)}, take it off and get some high heat going${web && p.fire !== "snake" ? " right over the coals" : " (a really hot pan works)"}. Sear all sides until it's ${T(m.done)}. ${esc(m.cue)}`});
+  else if (p.hold) s.push({when:p.check, t:`Start checking at ${T(m.done)}`, d:"Take it off when it's nearly there: soft, with just a bit of grip on the probe. It keeps getting softer in the oven. If it's already like butter, that's fine too."});
   else s.push({when:p.check, t:`Start checking at ${T(m.done)}`, d:esc(m.cue)});
+  if (p.hold || p.cool) return s.concat(laterSteps(p));
   s.push({when:p.off, t:"Off by now", d:`Rest it for ${hrs(m.rest)}. ${esc(m.restNote || "")}${p.max > 3 ? " Finished early? That's fine. Keep it wrapped and above 60°C." : ""}`.trim()});
   s.push({when:p.serve, t:"Eat", d:""});
   return s;
 }
 
+/* ---------- overnight rest, cooling down, reheating ---------- */
+function laterSteps(p) {
+  const {m, hold, cool, smoker} = p, s = [], pulled = kindOf(m) === "pulled";
+  if (hold) {
+    const long = hold.hours > HOLD.shortHours;
+    s.push({when:p.off, t:"Off by now", d:"Open the wrap for 20 minutes so it stops cooking. Then wrap it tight in foil with a bit of its juice and sit it in a tray."});
+    s.push({stage:"Rest it in the oven"});
+    s.push({when:hold.into, t:`Into the oven at ${T(hold.temp)}`, d:`Leave a probe in the meat with a low alarm at <b>62°C</b>. It has to stay above ${LIMIT.hot}°C the whole time. Check your oven won't turn itself off overnight.${long ? ` For ${Math.round(hold.hours)} hours, ${HOLD.long}°C is better than ${HOLD.short}°C. If your oven only goes down to ${HOLD.short}°C, that's still safe, just softer.` : ""}`});
+    if (hold.hours > HOLD.softHours && !cool) s.push({when:"Heads up", t:"That's a long rest", d:"It's safe as long as it stays hot, but past about 16 hours it starts to go soft and crumbly. Take it off the smoker later if you can."});
+    s.push({when:hold.out, t:"Out of the oven", d:`Check the probe. If it's been under ${LIMIT.hot}°C for more than 4 hours, or you can't tell how long, bin it.${cool ? "" : pulled ? " Pull it into its juices." : " Slice it just before you eat."}`});
+  } else {
+    s.push({when:p.off, t:"Off by now", d:`Rest it for ${hrs(Math.min(m.rest, 1))}, then start cooling it. Don't leave it sitting on the bench. Finished early? Start cooling it early.`});
+  }
+  if (cool) {
+    const {c, h, heat, to} = cool, big = c.hours > 2;
+    s.push({stage:"Cool it down fast"});
+    if (cool.cold.getHours() < 6 && !c.tray) s.push({when:"Heads up", t:"This keeps you up past midnight", d:canHold(m) ? "Pick the overnight oven rest as well, then cool it in the morning. Or take it off the smoker earlier." : "Take it off the smoker earlier if you can."});
+    s.push({when:cool.start, t:c.tray ? "Onto a cold tray" : "Into an ice bath", d:c.how(m)});
+    if (big) s.push({when:new Date(+cool.start + 2 * HOUR), t:"Check it's under 21°C", d:"Probe the thickest bit. Not there yet? Cut it smaller and add more ice."});
+    s.push({when:cool.cold, t:cool.freeze ? "Into the freezer" : "Into the fridge", d:`${c.tray ? "Don't stack them until they're cold." : "It should be 5°C or colder in the middle. If it isn't, top up the ice and give it longer."} ${cool.freeze ? `You're eating it ${cool.days} days after it's cooled, and the fridge limit is ${LIMIT.fridgeDays}. Write the date on it.` : cool.days === LIMIT.fridgeDays ? `${day(p.serve)} is day ${LIMIT.fridgeDays}, which is the limit for the fridge. If your plans might slip, freeze it instead.` : `Eat it within ${LIMIT.fridgeDays} days.`}`});
+    s.push({when:"The rule", t:"60 to 21°C in 2 hours, then 5°C in 4 more", d:"The clock starts once the meat drops below 60°C. If it misses that, don't risk it."});
+    s.push({stage:"Reheat it"});
+    if (cool.freeze) s.push({when:cool.thaw, t:"Move it to the fridge to thaw", d:"Thaw it in the fridge, not on the bench. Use it within 24 hours of it thawing."});
+    const web = smoker === "weber";
+    s.push({when:cool.preheat, t:heat === "oven" ? `Oven on to ${T(h.c)}` : heat === "bath" ? `Water bath on to ${T(h.c)}` : web ? `Light the Weber, aim for ${T(h.c)}` : `Woodwind on to ${T(h.c)}`,
+      d:heat !== "smoker" ? "Leave the meat in the fridge until it's hot." : web ? `${h.c > 135 ? "Light half a chimney of briquettes" : "Light 10 to 12 briquettes"} and put them on one side. No wood needed.` : "No need for the Smoke Box."});
+    s.push({when:cool.go, t:"Start reheating", d:`${web && heat === "smoker" ? "Put it on the side with no coals. " : ""}${h.how}`});
+    s.push({when:cool.check, t:`Start checking at ${T(to)}`, d:`Probe the thickest bit. NSW Food Authority says at least ${LIMIT.hot}°C and steaming hot. Ready early? ${["big", "pulled", "ribs"].includes(cool.kind) ? "Keep it covered in the oven at 70°C." : "Cover it and eat sooner. This one dries out if it waits."} Only reheat what you'll eat.`});
+  }
+  s.push({when:p.serve, t:"Eat", d:cool && !pulled && ["big", "roast", "rare"].includes(cool.kind) ? "Slice it just before you eat, not before." : ""});
+  return s;
+}
+
 /* ---------- show the plan ---------- */
 let current = null;
-function showPlan(scroll) {
+function showPlan(scroll, opened) {
   const cut = CUTS.find(c => c.key === $("cut").value);
-  const smoker = document.querySelector("input[name=smoker]:checked").value;
+  const smoker = picked("smoker");
   const kg = cut.kg ? Number($("weight").value) : null;
-  const serve = new Date($("serve").value);
+  const serve = new Date($("serve").value), later = laterPicked(), isLater = later.oven || later.cool;
+  const noServe = isNaN(serve), noOff = isLater && isNaN(later.off);
+  const p = noServe || noOff ? null : makePlan(cut, picked("way"), smoker, kg, serve, later);
   fieldError("weightField", cut.kg && !(kg >= .3 && kg <= 15) ? "Enter a weight between 0.3 and 15 kg." : "");
-  fieldError("serveField", isNaN(serve) ? "Pick a day and time." : "");
-  const bad = document.querySelector(".field.bad input");
+  fieldError("offField", noOff ? "Pick a day and time." : "");
+  fieldError("serveField", noServe ? "Pick a day and time." : isLater && !noOff && serve <= later.off ? "You need to eat after it comes off the smoker." : p ? p.problem : "");
+  const bad = document.querySelector(".field.bad:not([hidden]) input");
   if (bad) { $("plan").hidden = true; if (scroll) bad.focus(); return; }
 
-  const p = current = makePlan(cut, way(), smoker, kg, serve), {m} = p, safe = SAFE[m.safe], set = setup(p);
-  const now = new Date(), late = p.light < now;
-  const soonest = new Date(Math.ceil((+now + (p.serve - p.light)) / (15 * MIN)) * 15 * MIN);
+  current = p;
+  const {m} = p, safe = SAFE[m.safe], set = setup(p), now = new Date(), late = !opened && p.light < now;
+  /* Too late to start? Move the time we're working back from. */
+  const aim = isLater ? later.off : serve, soonest = new Date(Math.ceil((+now + (aim - p.light)) / (15 * MIN)) * 15 * MIN);
   let lastDay = "";
   const row = s => {
+    if (s.stage) { lastDay = ""; return `<li class="stage"><h3>${s.stage}</h3></li>`; }
     const timed = s.when instanceof Date, d = timed ? day(s.when) : "";
     const head = timed && d !== lastDay ? `<li class="day">${d}</li>` : "";
     if (timed) lastDay = d;
@@ -176,9 +245,9 @@ function showPlan(scroll) {
   const closed = read("timsPitSetupClosed", false);
   $("plan").innerHTML = `
     <div class="head">
-      <p>${esc(m.way)} on the ${SMOKERS[smoker]}${kg ? `, ${kg} kg` : ""}</p>
+      <p>${esc(m.way)} on the ${SMOKERS[smoker]}${kg ? `, ${kg} kg` : ""}${p.hold ? ", overnight oven rest" : ""}${p.cool ? `, reheated ${day(serve)}` : ""}</p>
       <h2 tabindex="-1">${esc(m.name)}</h2>
-      ${late ? `<div class="late"><p>You'd have needed to start at ${clock(p.light)} ${day(p.light)}. Start now and you can eat around <b>${clock(soonest)} ${day(soonest)}</b>.</p><button type="button" id="useSoonest">Use that time</button></div>`
+      ${late ? `<div class="late"><p>You'd have needed to start at ${clock(p.light)} ${day(p.light)}. Start now and ${isLater ? "it can be off the smoker by" : "you can eat around"} <b>${clock(soonest)} ${day(soonest)}</b>.</p><button type="button" id="useSoonest">Use that time</button></div>`
              : `<p class="start">${smoker === "weber" ? "Light it" : "Start it"} at <b>${clock(p.light)}</b> ${day(p.light)}</p>`}
     </div>
     <dl class="nums">
@@ -186,6 +255,7 @@ function showPlan(scroll) {
       <div><dt>Cook time</dt><dd>${range(p.min, p.max)}</dd></div>
       <div><dt>Done at</dt><dd>${T(m.done)}</dd></div>
     </dl>
+    ${p.cool && p.cool.kind === "rare" ? `<p class="warn"><b>Heads up:</b> reheating this to 60°C takes it past medium-rare to about medium. It's best cooked on the day, or sliced cold.</p>` : ""}
     ${m.fits ? `<p class="fits">${esc(m.fits)}</p>` : ""}
     <details class="setup" ${closed ? "" : "open"}>
       <summary>Set up the ${smoker === "weber" ? "Weber" : "Woodwind"}</summary>
@@ -195,13 +265,13 @@ function showPlan(scroll) {
     </details>
     <h3>Your cook</h3>
     <ol class="line">${steps(p).map(row).join("")}</ol>
-    <p class="safe"><b>Safe to eat from ${T(safe.c)}</b> ${safe.note} (NSW Food Authority).${m.done < safe.c ? ` ${T(m.done)} is below that. It's how most people like it, but go to ${T(safe.c)} for little kids, older people, or anyone pregnant or unwell.` : ""}</p>
-    <button type="button" class="go" id="save">Save this cook</button>
+    <p class="safe"><b>Safe to eat from ${T(safe.c)}</b> ${safe.note} (NSW Food Authority).${m.done < safe.c && !p.cool ? ` ${T(m.done)} is below that. It's how most people like it, but go to ${T(safe.c)} for little kids, older people, or anyone pregnant or unwell.` : ""}</p>
+    ${opened ? "" : `<button type="button" class="go" id="save">Save this cook</button>`}
     <p class="src">Times are a guide. Go by the probe, not the clock.</p>`;
   $("plan").hidden = false;
-  $("save").onclick = saveCook;
+  if (!opened) $("save").onclick = saveCook;
   $("plan").querySelector("details").addEventListener("toggle", e => write("timsPitSetupClosed", !e.target.open));
-  if (late) $("useSoonest").onclick = () => { $("serve").value = local(soonest); showPlan(false); $("plan").querySelector("h2").focus({preventScroll:true}); };
+  if (late) $("useSoonest").onclick = () => { $(isLater ? "off" : "serve").value = local(soonest); showPlan(false); $("plan").querySelector("h2").focus({preventScroll:true}); };
   if (scroll) { $("plan").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"}); $("plan").querySelector("h2").focus({preventScroll:true}); }
 }
 function fieldError(id, msg) {
@@ -216,20 +286,20 @@ function fieldError(id, msg) {
 function saveCook() {
   const p = current, items = read(STORE, []);
   items.unshift({id:Date.now(), date:new Date().toISOString(), key:p.cut.key, way:p.m.wayId, wayName:p.m.way, smoker:p.smoker, cut:p.m.name, cooker:SMOKERS[p.smoker], kg:p.kg,
-    pitC:p.m.pit, finishC:p.m.done, serve:p.serve.toISOString(), start:p.light.toISOString(), note:""});
+    pitC:p.m.pit, finishC:p.m.done, oven:!!p.hold, cool:!!p.cool, heat:p.cool ? p.cool.heat : "", off:p.off.toISOString(), serve:p.serve.toISOString(), start:p.light.toISOString(), note:""});
   if (!write(STORE, items)) return toast("Couldn't save. Your phone's storage may be full.");
-  renderSaved(); toast("Saved. Add notes in My cooks."); $("save").disabled = true; $("save").textContent = "Saved";
+  renderSaved(); toast("Saved. Find it in My cooks."); $("save").disabled = true; $("save").textContent = "Saved";
 }
 function renderSaved() {
   const items = read(STORE, []);
   $("savedList").innerHTML = items.length ? items.map(x => {
-    const known = CUTS.some(c => c.key === x.key);
+    const known = CUTS.some(c => c.key === x.key), coming = known && x.way && x.off && new Date(x.serve) > Date.now() - 12 * HOUR;
     return `<article class="saved" data-id="${esc(x.id)}">
       <h3>${esc(x.cut)}</h3>
-      <p>${esc([x.serve && day(new Date(x.serve)), x.wayName || x.method, x.cooker, x.kg && `${Number(x.kg).toFixed(1)} kg`, x.pitC && `smoker ${T(x.pitC)}`].filter(Boolean).join(", "))}</p>
+      <p>${esc([x.serve && day(new Date(x.serve)), x.wayName || x.method, x.cooker, x.kg && `${Number(x.kg).toFixed(1)} kg`, x.pitC && `smoker ${T(x.pitC)}`, x.oven && "overnight oven rest", x.cool && "cooled and reheated"].filter(Boolean).join(", "))}</p>
       <label for="n${esc(x.id)}">How did it go?</label>
       <textarea id="n${esc(x.id)}" rows="2" placeholder="What worked, what to change next time">${esc(x.note)}</textarea>
-      <div class="row">${known ? `<button type="button" data-act="again">Cook it again</button>` : ""}<button type="button" data-act="delete">Delete</button></div>
+      <div class="row">${coming ? `<button type="button" data-act="open">Open plan</button>` : ""}${known ? `<button type="button" data-act="again">Cook it again</button>` : ""}<button type="button" data-act="delete">Delete</button></div>
     </article>`; }).join("") : `<p class="empty">Nothing saved yet. Plan a cook, tap Save, then write down how it went.</p>`;
 }
 $("savedList").addEventListener("input", e => {
@@ -244,9 +314,12 @@ $("savedList").addEventListener("click", e => {
     write(STORE, items.filter(x => String(x.id) !== id)); renderSaved();
     toast("Deleted.", () => { const a = read(STORE, []); a.splice(items.indexOf(it), 0, it); write(STORE, a); renderSaved(); });
   } else {
-    document.querySelector(`input[name=smoker][value=${it.smoker === "weber" ? "weber" : "pellet"}]`).checked = true;
-    $("cut").value = it.key; pickCut(it.way); if (it.kg) $("weight").value = it.kg; showWays();
-    $("plan").hidden = true; go("cook"); toast("Pick when you want to eat.");
+    pick("smoker", it.smoker === "weber" ? "weber" : "pellet");
+    $("cut").value = it.key; pickCut(it.way); if (it.kg) $("weight").value = it.kg;
+    pick("rest", it.oven ? "oven" : "normal"); pick("cool", it.cool ? "yes" : "no"); showWays(); showLater(it.heat);
+    go("cook");
+    if (act === "open") { $("serve").value = local(new Date(it.serve)); $("off").value = local(new Date(it.off)); showPlan(true, true); }
+    else { $("plan").hidden = true; toast("Pick when you want to eat."); }
   }
 });
 
@@ -263,7 +336,30 @@ function go(id) {
   document.querySelectorAll(".tabs button").forEach(b => b.dataset.view === id ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   scrollTo(0, 0);
 }
-const way = () => document.querySelector("input[name=way]:checked")?.value;
+const picked = n => document.querySelector(`input[name=${n}]:checked`)?.value;
+const pick = (n, v) => { const i = document.querySelector(`input[name=${n}][value="${v}"]`); if (i) i.checked = true; };
+const chosen = () => methodFor(CUTS.find(x => x.key === $("cut").value), picked("way"), picked("smoker"));
+function laterPicked() {
+  return {oven: picked("rest") === "oven" && canHold(chosen()), cool: picked("cool") === "yes", heat: picked("heat"), off: new Date($("off").value)};
+}
+/* Only ask what matters for this cut. */
+function showLater(heat = picked("heat")) {
+  const m = chosen(), later = laterPicked(), heats = REHEAT[kindOf(m)], gear = Object.keys(GEAR).filter(g => heats[g]);
+  $("restField").hidden = !canHold(m);
+  $("normalRest").textContent = `${hrs(m.rest)}, then eat`;
+  $("heatField").hidden = !later.cool;
+  $("heats").innerHTML = gear.map(g => `<label><input type="radio" name="heat" value="${g}" ${g === (heats[heat] ? heat : "oven") ? "checked" : ""}><span><b>${g === "smoker" ? `Back on the ${picked("smoker") === "weber" ? "Weber" : "Woodwind"}` : GEAR[g].name}</b><em>${range(...heats[g].time)} at ${T(heats[g].c)}</em><small>${GEAR[g].blurb}</small></span></label>`).join("");
+  const wasHidden = $("offField").hidden;
+  $("offField").hidden = !(later.oven || later.cool);
+  if (wasHidden && !$("offField").hidden) suggestOff();
+}
+/* Overnight: 9pm the night before. Cool and reheat: 6pm two days before. */
+function suggestOff() {
+  const d = new Date($("serve").value); if (isNaN(d)) return;
+  const oven = laterPicked().oven, cool = laterPicked().cool;
+  d.setDate(d.getDate() - (cool ? 2 : 1)); d.setHours(oven ? 21 : 18, 0, 0, 0);
+  $("off").value = local(d);
+}
 function pickCut(id) {
   const c = CUTS.find(x => x.key === $("cut").value);
   $("weightField").hidden = !c.kg;
@@ -271,14 +367,15 @@ function pickCut(id) {
   showWays(id || c.methods[0].id);
 }
 /* The method list shows time and temp for the smoker and weight picked above it. */
-function showWays(id = way()) {
-  const c = CUTS.find(x => x.key === $("cut").value), smoker = document.querySelector("input[name=smoker]:checked").value;
+function showWays(id = picked("way")) {
+  const c = CUTS.find(x => x.key === $("cut").value), smoker = picked("smoker");
   const kg = Number($("weight").value) || c.kg;
   if (!c.methods.some(x => x.id === id)) id = c.methods[0].id;
   $("ways").innerHTML = c.methods.map(x => {
     const m = methodFor(c, x.id, smoker);
     return `<label><input type="radio" name="way" value="${x.id}" ${x.id === id ? "checked" : ""}><span><b>${esc(x.name)}</b><em>${range(...cookTime(m, kg))} at ${T(m.pit)}</em><small>${esc(x.blurb)}</small></span></label>`;
   }).join("");
+  showLater();
 }
 const refresh = () => { if (!$("plan").hidden || document.querySelector(".field.bad")) showPlan(false); };
 
@@ -292,7 +389,9 @@ $("form").addEventListener("submit", e => { e.preventDefault(); showPlan(true); 
 $("cut").addEventListener("change", () => { pickCut(); refresh(); });
 $("weight").addEventListener("input", () => showWays());
 $("weight").addEventListener("change", refresh);
-$("ways").addEventListener("change", refresh);
+$("ways").addEventListener("change", () => { showLater(); refresh(); });
+["restField", "coolField", "heatField"].forEach(id => $(id).addEventListener("change", () => { showLater(); refresh(); }));
+$("off").addEventListener("change", refresh);
 $("serve").addEventListener("change", refresh);
 document.querySelectorAll("input[name=smoker]").forEach(r => r.addEventListener("change", () => { write(PREF, r.value); showWays(); refresh(); }));
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => go(b.dataset.view)));

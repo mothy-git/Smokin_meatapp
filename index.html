@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2.1">
 </head>
 <body>
   <header class="topbar">
@@ -27,7 +27,7 @@
         <fieldset class="smokers">
           <legend>Which smoker?</legend>
           <label><input type="radio" name="smoker" value="pellet" checked><span><b>Woodwind Pro&nbsp;36</b><small>Pellets + Smoke Box</small></span></label>
-          <label><input type="radio" name="smoker" value="weber"><span><b>Weber kettle</b><small>Charcoal</small></span></label>
+          <label><input type="radio" name="smoker" value="weber"><span><b>Weber kettle</b><small>Charcoal + SnakePit</small></span></label>
         </fieldset>
 
         <div class="field">
@@ -39,6 +39,11 @@
           <label for="weight">Weight (kg)</label>
           <input id="weight" type="number" inputmode="decimal" min="0.3" max="15" step="0.1">
         </div>
+
+        <fieldset class="ways">
+          <legend>How do you want to do it?</legend>
+          <div id="ways"></div>
+        </fieldset>
 
         <div class="field" id="serveField">
           <label for="serve">When do you want to eat?</label>
@@ -59,7 +64,7 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="cuts.js"></script>
-  <script src="app.js"></script>
+  <script src="methods.js?v=2.1"></script>
+  <script src="pit.js?v=2.1"></script>
 </body>
 </html>

@@ -10,9 +10,10 @@ const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
 /* ---------- the maths ---------- */
-function methodFor(cut, smoker) {
-  const m = smoker === "weber" ? {...cut, ...(cut.weber || {})} : {...cut};
-  if (smoker === "weber") { delete m.first; delete m.late; }
+function methodFor(cut, id, smoker) {
+  const {methods, ...base} = cut, way = methods.find(x => x.id === id) || methods[0];
+  const m = {...base, ...way, name:cut.name, way:way.name, wayId:way.id};
+  if (smoker === "weber") { Object.assign(m, way.weber || {}); delete m.first; delete m.late; }
   return m;
 }
 function cookTime(m, kg) {
@@ -20,11 +21,13 @@ function cookTime(m, kg) {
   const b = m.base || 0;
   return m.perKg.map(x => Math.max(.5, Math.round((b + x * kg) * 4) / 4));
 }
-/* snake = long and low, small = short and low, side = hotter */
-function weberFire(m, max) { return m.pit > 135 ? "side" : max > 2 ? "snake" : "small"; }
+/* snake = SnakePit, long cooks up to 150   small = short and low   side = short or hotter */
+function weberFire(m, max) { return m.pit > 150 ? "side" : max > 2 ? "snake" : m.pit > 135 ? "side" : "small"; }
+/* How far round to lay the snake. Generous, because running out is worse than leftovers. */
+const snakeFor = max => max > 9 ? {deg:310, words:"almost all the way round, leaving a hand-width gap"} : max > 6 ? {deg:240, words:"two-thirds of the way round"} : {deg:180, words:"half the way round"};
 
-function makePlan(cut, smoker, kg, serve) {
-  const m = methodFor(cut, smoker), [min, max] = cookTime(m, kg);
+function makePlan(cut, way, smoker, kg, serve) {
+  const m = methodFor(cut, way, smoker), [min, max] = cookTime(m, kg);
   const spare = max > 6 ? 1 : max > 3 ? .5 : .25;
   const warm = smoker === "weber" ? .75 : .5;
   const off = new Date(Math.floor((serve - m.rest * HOUR) / (5 * MIN)) * 5 * MIN);
@@ -52,23 +55,18 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 
 /* ---------- pictures ---------- */
 const PIC = {
-  snake: long => {
+  snake: deg => {
     let b = "";
-    const n = long ? 23 : 17;
-    for (let i = 0; i <= n; i++) {
-      const a = (-90 + i * 180 / 17) * Math.PI / 180;
-      for (const r of [84, 70]) {
-        const x = 110 + r * Math.cos(a), y = 110 + r * Math.sin(a);
-        b += `<rect x="${(x - 6).toFixed(1)}" y="${(y - 4.5).toFixed(1)}" width="12" height="9" rx="3" transform="rotate(${(-45 + i * 180 / 17).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" class="${i < 2 ? "lit" : "coal"}"/>`;
-      }
+    const n = Math.round(deg / 10.6), rows = [86, 72];
+    const at = (i, r) => { const a = (-90 + i * deg / n) * Math.PI / 180; return [110 + r * Math.cos(a), 110 + r * Math.sin(a)]; };
+    for (let i = 0; i <= n; i++) for (const r of rows) {
+      const [x, y] = at(i, r);
+      b += `<rect x="${(x - 6).toFixed(1)}" y="${(y - 4.5).toFixed(1)}" width="12" height="9" rx="3" transform="rotate(${(-45 + i * deg / n).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" class="${i < 2 ? "lit" : "coal"}"/>`;
     }
-    for (const i of [3, 6, 9]) {
-      const a = (-90 + i * 180 / 17) * Math.PI / 180;
-      b += `<circle cx="${(110 + 77 * Math.cos(a)).toFixed(1)}" cy="${(110 + 77 * Math.sin(a)).toFixed(1)}" r="7.5" class="wood"/>`;
-    }
-    return svg(`Looking down into the kettle: a snake of briquettes around ${long ? "two-thirds of" : "half"} the edge, lit at one end, with wood on top and a water pan under the meat in the middle.`,
-      `<circle cx="110" cy="110" r="102" class="pot"/>${b}<rect x="62" y="74" width="72" height="72" rx="9" class="pan"/><ellipse cx="98" cy="110" rx="27" ry="20" class="meat"/>`,
-      [["lit","Lit coals"],["coal","Unlit briquettes"],["wood","Wood chunks"],["pan","Water pan"],["meat","Meat"]]);
+    for (const i of [3, 6, 9]) { const [x, y] = at(i, 79); b += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7.5" class="wood"/>`; }
+    return svg("Looking down into the kettle: a snake of briquettes around the SnakePit ring, lit at one end with wood on top. The plate sits in the middle with a water tray on it, and the meat goes above that.",
+      `<circle cx="110" cy="110" r="102" class="pot"/>${b}<circle cx="110" cy="110" r="57" class="plate"/><rect x="74" y="78" width="72" height="64" rx="9" class="pan"/><ellipse cx="110" cy="110" rx="27" ry="19" class="meat"/>`,
+      [["lit","Lit coals"],["coal","Unlit briquettes"],["wood","Wood chunks"],["plate","SnakePit plate"],["pan","Water tray"],["meat","Meat"]]);
   },
   side: fire => {
     const pts = fire === "small"
@@ -100,14 +98,18 @@ function setup(p) {
     ], after:`When you're done, use Shutdown on the controller and let the fan finish. Don't just switch it off at the wall.`};
   }
   const ash = `Clean the ash out. Open the bottom and top vents all the way and take the lid off.`;
-  if (fire === "snake") return {pic:PIC.snake(p.max > 8), steps:[
-    ash,
-    `Lay the snake: two rows of briquettes around the edge, leaning like fallen dominoes, <b>${p.max > 8 ? "two-thirds" : "half"} of the way round</b>.`,
-    `Sit 3 chunks of ${esc(m.wood.toLowerCase())} on top, spaced out from the end you'll light.`,
-    `Light 8 to 10 briquettes. When they're grey all over, put them at one end, touching the unlit ones.`,
-    `Put a foil tray in the middle and fill it with warm water. Top it up every 3 to 4 hours. If it dries out, the temp jumps.`,
-    `Grill on, lid on. Give it 10 to 15 minutes. When it's close to <b>${T(m.pit)}</b>, close the top vent halfway.`
-  ], after:WEBER_TEMP};
+  if (fire === "snake") {
+    const len = snakeFor(p.max), fat = m.pit > 135;
+    return {pic:PIC.snake(len.deg), steps:[
+      ash,
+      `Sit the SnakePit ring on the charcoal grate. Lay briquettes around it <b>two rows deep${fat ? ", with a second layer on top" : ""}</b>, <b>${len.words}</b>.`,
+      `Sit 3 chunks of ${esc(m.wood.toLowerCase())} on top, spaced out from the end you'll light.`,
+      `Light <b>${fat ? "12 to 15" : "8 to 10"} briquettes</b>. When they're grey all over, put them at one end, touching the unlit ones.`,
+      `Put the SnakePit plate on. Sit a foil tray of warm water in the middle of it. Top it up every 3 to 4 hours. If it dries out, the temp jumps.`,
+      fat ? `Grill on, lid on, vents open. Let it climb to <b>${T(m.pit)}</b>, then use the top vent to hold it there.`
+          : `Grill on, lid on. Give it 10 to 15 minutes. When it's close to <b>${T(m.pit)}</b>, close the top vent halfway.`
+    ], after:WEBER_TEMP};
+  }
   const small = fire === "small";
   return {pic:PIC.side(fire), steps:[
     ash,
@@ -116,7 +118,7 @@ function setup(p) {
     m.pit > 155 ? `Put an empty foil tray on the other side to catch the drips.`
           : `Put a foil tray on the other side, three-quarters full of warm water.`,
     `Sit ${small ? 2 : 3} chunks of ${esc(m.wood.toLowerCase())} on the coals. No need to soak them.`,
-    `Grill on, lid on, with the <b>top vent over the meat side</b>. That pulls the smoke across the meat. Let it settle at <b>${T(m.pit)}</b>.`,
+    `No SnakePit for this one. Grill on, lid on, with the <b>top vent over the meat side</b>. That pulls the smoke across the meat. Let it settle at <b>${T(m.pit)}</b>.`,
     ...(p.max > 1 ? [`About once an hour, clear the ash off the bottom vents. If the temp's dropping, add a few briquettes that are already lit.`] : [])
   ], after:WEBER_TEMP};
 }
@@ -128,7 +130,7 @@ function steps(p) {
   s.push({when:"Before", t:"Get the meat ready", d:esc(m.prep)});
   s.push({when:p.light, t:web ? "Light the Weber" : "Start the Woodwind", d:"Follow the setup above."});
   let on = web
-    ? (p.fire === "snake" ? "In the middle, over the water pan. If any of it hangs over the coals, put foil under that bit."
+    ? (p.fire === "snake" ? "In the middle, above the plate. The plate keeps the heat off it, so big cuts are fine."
                           : "On the side with no coals, under the top vent.")
     : "Bottom rack, in the middle, with a bit of space around it.";
   if (!web && m.key === "brisket") on += " Fat side down.";
@@ -139,10 +141,10 @@ function steps(p) {
   if (m.wrap) {
     const late = !web && m.late ? ` Then turn the smoker up to <b>${T(m.late)}</b>.` : "";
     const oven = web && p.max > 5 ? ` From here it won't take on much more smoke, so if you're low on coals, finish it in the oven at ${T(m.pit)}.` : "";
-    const lead = m.wrapAfter ? "" : m.wrapAt ? `When the meat's about ${T(m.wrapAt)} and the outside looks right, ` : "";
+    const lead = m.wrapAfter ? "" : m.wrapAt ? `When it's about ${T(m.wrapAt)} inside and the bark looks right, ` : "";
     s.push({when:m.wrapAfter ? new Date(+p.on + m.wrapAfter * HOUR) : "Partway", t:"Wrap it", d:(lead ? lead + esc(m.wrap) : cap(esc(m.wrap))) + "." + late + oven});
   }
-  if (m.sear) s.push({when:p.check, t:"Start checking, then sear", d:`At about ${T(m.sear)}, take it off and get some high heat going${web ? " right over the coals" : ""}. Sear all sides until it's ${T(m.done)}. ${esc(m.cue)}`});
+  if (m.sear) s.push({when:p.check, t:"Start checking, then sear", d:`At about ${T(m.sear)}, take it off and get some high heat going${web && p.fire !== "snake" ? " right over the coals" : " (a really hot pan works)"}. Sear all sides until it's ${T(m.done)}. ${esc(m.cue)}`});
   else s.push({when:p.check, t:`Start checking at ${T(m.done)}`, d:esc(m.cue)});
   s.push({when:p.off, t:"Off by now", d:`Rest it for ${hrs(m.rest)}. ${esc(m.restNote || "")}${p.max > 3 ? " Finished early? That's fine. Keep it wrapped and above 60°C." : ""}`.trim()});
   s.push({when:p.serve, t:"Eat", d:""});
@@ -154,14 +156,14 @@ let current = null;
 function showPlan(scroll) {
   const cut = CUTS.find(c => c.key === $("cut").value);
   const smoker = document.querySelector("input[name=smoker]:checked").value;
-  const kg = cut.perKg ? Number($("weight").value) : null;
+  const kg = cut.kg ? Number($("weight").value) : null;
   const serve = new Date($("serve").value);
-  fieldError("weightField", cut.perKg && !(kg >= .3 && kg <= 15) ? "Enter a weight between 0.3 and 15 kg." : "");
+  fieldError("weightField", cut.kg && !(kg >= .3 && kg <= 15) ? "Enter a weight between 0.3 and 15 kg." : "");
   fieldError("serveField", isNaN(serve) ? "Pick a day and time." : "");
   const bad = document.querySelector(".field.bad input");
   if (bad) { $("plan").hidden = true; if (scroll) bad.focus(); return; }
 
-  const p = current = makePlan(cut, smoker, kg, serve), {m} = p, safe = SAFE[m.safe], set = setup(p), src = SOURCES[m.src];
+  const p = current = makePlan(cut, way(), smoker, kg, serve), {m} = p, safe = SAFE[m.safe], set = setup(p);
   const now = new Date(), late = p.light < now;
   const soonest = new Date(Math.ceil((+now + (p.serve - p.light)) / (15 * MIN)) * 15 * MIN);
   let lastDay = "";
@@ -174,7 +176,7 @@ function showPlan(scroll) {
   const closed = read("timsPitSetupClosed", false);
   $("plan").innerHTML = `
     <div class="head">
-      <p>${SMOKERS[smoker]}${kg ? `, ${kg} kg` : ""}</p>
+      <p>${esc(m.way)} on the ${SMOKERS[smoker]}${kg ? `, ${kg} kg` : ""}</p>
       <h2 tabindex="-1">${esc(m.name)}</h2>
       ${late ? `<div class="late"><p>You'd have needed to start at ${clock(p.light)} ${day(p.light)}. Start now and you can eat around <b>${clock(soonest)} ${day(soonest)}</b>.</p><button type="button" id="useSoonest">Use that time</button></div>`
              : `<p class="start">${smoker === "weber" ? "Light it" : "Start it"} at <b>${clock(p.light)}</b> ${day(p.light)}</p>`}
@@ -195,7 +197,7 @@ function showPlan(scroll) {
     <ol class="line">${steps(p).map(row).join("")}</ol>
     <p class="safe"><b>Safe to eat from ${T(safe.c)}</b> ${safe.note} (NSW Food Authority).${m.done < safe.c ? ` ${T(m.done)} is below that. It's how most people like it, but go to ${T(safe.c)} for little kids, older people, or anyone pregnant or unwell.` : ""}</p>
     <button type="button" class="go" id="save">Save this cook</button>
-    <p class="src">${src ? `Based on <a href="${src.url}" target="_blank" rel="noopener">${esc(src.name)}</a>.` : "Standard starting point, not a named recipe."} ${esc(m.srcNote || "")}</p>`;
+    <p class="src">Times are a guide. Go by the probe, not the clock.</p>`;
   $("plan").hidden = false;
   $("save").onclick = saveCook;
   $("plan").querySelector("details").addEventListener("toggle", e => write("timsPitSetupClosed", !e.target.open));
@@ -213,7 +215,7 @@ function fieldError(id, msg) {
 /* ---------- saved cooks ---------- */
 function saveCook() {
   const p = current, items = read(STORE, []);
-  items.unshift({id:Date.now(), date:new Date().toISOString(), key:p.cut.key, smoker:p.smoker, cut:p.m.name, cooker:SMOKERS[p.smoker], kg:p.kg,
+  items.unshift({id:Date.now(), date:new Date().toISOString(), key:p.cut.key, way:p.m.wayId, wayName:p.m.way, smoker:p.smoker, cut:p.m.name, cooker:SMOKERS[p.smoker], kg:p.kg,
     pitC:p.m.pit, finishC:p.m.done, serve:p.serve.toISOString(), start:p.light.toISOString(), note:""});
   if (!write(STORE, items)) return toast("Couldn't save. Your phone's storage may be full.");
   renderSaved(); toast("Saved. Add notes in My cooks."); $("save").disabled = true; $("save").textContent = "Saved";
@@ -224,7 +226,7 @@ function renderSaved() {
     const known = CUTS.some(c => c.key === x.key);
     return `<article class="saved" data-id="${esc(x.id)}">
       <h3>${esc(x.cut)}</h3>
-      <p>${esc([x.serve && day(new Date(x.serve)), x.cooker, x.kg && `${Number(x.kg).toFixed(1)} kg`, x.pitC && `smoker ${T(x.pitC)}`].filter(Boolean).join(", "))}</p>
+      <p>${esc([x.serve && day(new Date(x.serve)), x.wayName || x.method, x.cooker, x.kg && `${Number(x.kg).toFixed(1)} kg`, x.pitC && `smoker ${T(x.pitC)}`].filter(Boolean).join(", "))}</p>
       <label for="n${esc(x.id)}">How did it go?</label>
       <textarea id="n${esc(x.id)}" rows="2" placeholder="What worked, what to change next time">${esc(x.note)}</textarea>
       <div class="row">${known ? `<button type="button" data-act="again">Cook it again</button>` : ""}<button type="button" data-act="delete">Delete</button></div>
@@ -243,7 +245,7 @@ $("savedList").addEventListener("click", e => {
     toast("Deleted.", () => { const a = read(STORE, []); a.splice(items.indexOf(it), 0, it); write(STORE, a); renderSaved(); });
   } else {
     document.querySelector(`input[name=smoker][value=${it.smoker === "weber" ? "weber" : "pellet"}]`).checked = true;
-    $("cut").value = it.key; pickCut(); if (it.kg) $("weight").value = it.kg;
+    $("cut").value = it.key; pickCut(it.way); if (it.kg) $("weight").value = it.kg; showWays();
     $("plan").hidden = true; go("cook"); toast("Pick when you want to eat.");
   }
 });
@@ -261,10 +263,22 @@ function go(id) {
   document.querySelectorAll(".tabs button").forEach(b => b.dataset.view === id ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   scrollTo(0, 0);
 }
-function pickCut() {
+const way = () => document.querySelector("input[name=way]:checked")?.value;
+function pickCut(id) {
   const c = CUTS.find(x => x.key === $("cut").value);
-  $("weightField").hidden = !c.perKg;
-  if (c.perKg) $("weight").value = c.kg;
+  $("weightField").hidden = !c.kg;
+  if (c.kg) $("weight").value = c.kg;
+  showWays(id || c.methods[0].id);
+}
+/* The method list shows time and temp for the smoker and weight picked above it. */
+function showWays(id = way()) {
+  const c = CUTS.find(x => x.key === $("cut").value), smoker = document.querySelector("input[name=smoker]:checked").value;
+  const kg = Number($("weight").value) || c.kg;
+  if (!c.methods.some(x => x.id === id)) id = c.methods[0].id;
+  $("ways").innerHTML = c.methods.map(x => {
+    const m = methodFor(c, x.id, smoker);
+    return `<label><input type="radio" name="way" value="${x.id}" ${x.id === id ? "checked" : ""}><span><b>${esc(x.name)}</b><em>${range(...cookTime(m, kg))} at ${T(m.pit)}</em><small>${esc(x.blurb)}</small></span></label>`;
+  }).join("");
 }
 const refresh = () => { if (!$("plan").hidden || document.querySelector(".field.bad")) showPlan(false); };
 
@@ -276,8 +290,10 @@ pickCut(); renderSaved();
 
 $("form").addEventListener("submit", e => { e.preventDefault(); showPlan(true); });
 $("cut").addEventListener("change", () => { pickCut(); refresh(); });
+$("weight").addEventListener("input", () => showWays());
 $("weight").addEventListener("change", refresh);
+$("ways").addEventListener("change", refresh);
 $("serve").addEventListener("change", refresh);
-document.querySelectorAll("input[name=smoker]").forEach(r => r.addEventListener("change", () => { write(PREF, r.value); refresh(); }));
+document.querySelectorAll("input[name=smoker]").forEach(r => r.addEventListener("change", () => { write(PREF, r.value); showWays(); refresh(); }));
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => go(b.dataset.view)));
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

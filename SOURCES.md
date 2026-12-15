@@ -1,5 +1,7 @@
 # Where the numbers come from
 
+The app shows methods, not people. These are the recipes and guides the numbers were checked against.
+
 ## Smoker setup
 
 **Camp Chef Woodwind Pro 36**
@@ -8,22 +10,29 @@
 - Lid-open startup, smoke number 1 to 10, Shutdown: Camp Chef XXL Pro manual (same Smoke Box, different model): https://pdf.lowes.com/productdocuments/499993e4-a4e2-4b06-940c-62e9dd6e8745/63921404.pdf
 - Our call, not Camp Chef's: smoke number 8 at 121°C and under, 3 above that.
 
-**Weber kettle, 57 cm**
-- Snake method: https://anz.weber.com/blogs/grill-skills/57cm-kettle-charcoal-barbecue-setup-low-and-slow-cooking-snake-method
-- Coals on one side, lid vent over the food, hourly ash clear: https://amer.weber.com/en-us/blogs/tips-techniques/how-to-smoke-on-a-charcoal-grill
-- Our call, not Weber's: snake two-thirds of the way round for cooks over 8 hours (Weber says half), 2 to 3 wood chunks, and a dry tray above 155°C.
+**Weber kettle, 57 cm, with the SnakePit**
+- SnakePit fuel ring and diffuser (Brisbane). Two rows deep around the ring, wood on top, light one end, up to 12 hours: https://www.snakepitbbq.com.au/products/weber-kettle-57cm-fuel-ring-diffuser
+- Water tray on top of the plate: https://smokeybbqbits.com.au/products/the-snakepit
+- Lighting, vents, water top-ups: https://anz.weber.com/blogs/grill-skills/57cm-kettle-charcoal-barbecue-setup-low-and-slow-cooking-snake-method
+- Coals on one side for short or hotter cooks: https://amer.weber.com/en-us/blogs/tips-techniques/how-to-smoke-on-a-charcoal-grill
+- More fuel in the snake means more heat: https://heatbeads.com.au/hints-and-tips/cooking-low-n-slow-snake-method/
+- Our call, not the maker's: how far round to lay the snake, the second layer and 12 to 15 lit briquettes for 150°C cooks, 2 to 3 wood chunks, and a dry tray above 155°C.
 
-## Cooks
+## Methods
 
-Checked for version 2:
-- Schueys BBQ hot and fast brisket: https://www.smokedbbqsource.com/hot-and-fast-brisket/ (150°C. Slowed to 135°C here for the snake.)
-- Schueys BBQ small brisket on the Weber: https://smokeybbqbits.com.au/blogs/tips_guides/how-to-smoke-a-small-brisket-schueys-bbq
-- Schueys BBQ snake method video: https://www.youtube.com/watch?v=o5nT4fEpY4o (description only, used for the chuck seasoning)
+Checked against a recipe:
+- Brisket, hot and fast with a foil boat: https://www.smokedbbqsource.com/hot-and-fast-brisket/
+- Small brisket, hot and fast: https://smokeybbqbits.com.au/blogs/tips_guides/how-to-smoke-a-small-brisket-schueys-bbq
+- Beef short rib rack, low and slow: https://www.meatchurch.com/blogs/recipes/beef-ribs
+- Pulled pork, no wrap: https://www.meatchurch.com/blogs/recipes/no-wrap-pork-butt-pulled-pork
+- 3-2-1 and 2-2-1 ribs: https://barbecuebible.com/2025/06/30/3-2-1-method-ribs/
+- 3-1-1 ribs: https://barbecuebible.com/2024/07/16/the-3-1-1-method-revolutionizing-bbq-ribs/
+- Pulled lamb shoulder: https://www.weber.com/AU/en/recipes/red-meat/pulled-low-and-slow-smoked-lamb-shoulder/weber-199891.html
 
 Carried over from version 1.1, not checked again:
-- Big Don's brisket, Schueys BBQ pulled pork, St Louis ribs and beef ribs, Meat Church, Aaron Franklin. Links are in `cuts.js`.
+- Brisket low and slow, 3 hour St Louis ribs, hot and fast pulled pork, beef back ribs, baby backs wrapped in foil, whole turkey.
 
-Cuts marked "Standard starting point" aren't from a named recipe.
+Everything else is a standard starting point worked out from the usual temp for that cut.
 
 ## Food safety
 - NSW Food Authority cooking temperatures: https://www.foodauthority.nsw.gov.au/consumer/food-at-home/cooking-temperatures

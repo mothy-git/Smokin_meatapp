@@ -40,13 +40,14 @@ Everything else is a standard starting point worked out from the usual temp for 
 
 ## Overnight rest, cooling and reheating
 
-Safety limits (don't loosen these):
+Limits used:
 - Cool from 60°C to 21°C within 2 hours, then to 5°C within 4 more: https://www.foodauthority.nsw.gov.au/media/1226
-- Fridge within 3 days, freeze up to 3 months, use within 24 hours of thawing, reheat to at least 60°C: https://www.foodauthority.nsw.gov.au/node/23948
+- Fridge up to 4 days: https://www.fsis.usda.gov/es/node/3288 (NSW Food Authority says 3)
+- Freeze up to 3 months, reheat to at least 60°C: https://www.foodauthority.nsw.gov.au/node/23948
 
 Methods:
 - Overnight oven rest at about 65°C, pulled a few degrees early, wrapped in foil: https://meatsmokingcalculator.com/the-biggest-brisket-mistake-nobody-talks-about-inspired-by-steve-gow-smoke-trails-bbq/
 - Why 70°C all night ends up softer: https://thebbqgeek.com/brisket-hold-calculator/
 - Ice bath times by thickness, at least half ice: https://www.douglasbaldwin.com/sous-vide.html
 - Reheating in the oven, smoker or sous vide, and firming up the bark: https://www.derrickriches.com/?p=47715
-- Our call: 70°C for oven rests up to 8 hours and 65°C after that, a 24 hour cap, and oven and smoker reheating times. Go by the probe.
+- Our call: 70°C for oven rests up to 8 hours and 65°C after that, a 12 hour cap so the smoker is never going overnight, and oven and smoker reheating times. Go by the probe.

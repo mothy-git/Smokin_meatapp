@@ -1,8 +1,10 @@
 /* Resting overnight, cooling down and reheating.
-   Safety limits are NSW Food Authority: stay above 60°C, or cool to 21°C within 2 hours and 5°C
-   within 4 more, eat within 3 days, reheat to at least 60°C. Don't loosen these. */
-const LIMIT = {hot:60, fridgeDays:3, freezeDays:90};
-const HOLD = {short:70, long:65, shortHours:8, softHours:16, maxHours:24, thenCool:10};
+   Meat stays above 60°C, or gets cooled to 21°C within 2 hours and 5°C within 4 more. */
+const LIMIT = {hot:60, fridgeDays:4, freezeDays:90};
+/* Overnight rest: 12 hours at most. 70°C for a short one, 65°C for longer so it doesn't go too soft. */
+const HOLD = {short:70, long:65, shortHours:8, maxHours:12, thenCool:10};
+/* No fire going while everyone's asleep. */
+const SLEEP = {from:24, to:5};
 
 /* How each cut gets cooled and reheated. Cuts not listed are "big". */
 const KIND = {

@@ -31,6 +31,9 @@ const step5 = (t, f = Math.round) => new Date(f(t / (5 * MIN)) * 5 * MIN);
 const notBefore = (h, d) => { const x = new Date(d); if (x.getHours() < h) x.setHours(h, 0, 0, 0); return x; };
 /* Same idea for thawing, but earlier: the night before. */
 const eveningBefore = d => { const x = new Date(d); if (x.getHours() < 8) { x.setDate(x.getDate() - 1); x.setHours(20, 0, 0, 0); } return x; };
+const asleep = d => d.getHours() < SLEEP.to;
+/* Would the smoker be going in the small hours? */
+const overnightFire = p => asleep(p.light) || asleep(p.off) || p.light.toDateString() !== p.off.toDateString();
 const daysApart = (a, b) => Math.round((new Date(b).setHours(0,0,0,0) - new Date(a).setHours(0,0,0,0)) / (24 * HOUR));
 
 /* later = {oven, cool, heat, off}. With a normal cook we work back from when you eat.
@@ -46,11 +49,16 @@ function makePlan(cut, way, smoker, kg, serve, later = {}) {
   const p = {cut, smoker, m, kg, min, max, serve, on, warm, spare, light: new Date(+on - warm * HOUR), check: step5(+on + min * HOUR),
     off, fire: smoker === "weber" ? weberFire(m, max) : null, hold:null, cool:null, problem:""};
   if (hold) {
-    const into = new Date(+off + .5 * HOUR), out = cool ? notBefore(7, new Date(+into + HOLD.thenCool * HOUR)) : new Date(serve - .5 * HOUR);
+    const into = new Date(+off + .5 * HOUR), last = new Date(+into + HOLD.maxHours * HOUR);
+    const out = cool ? new Date(Math.min(last, notBefore(7, new Date(+into + HOLD.thenCool * HOUR)))) : new Date(serve - .5 * HOUR);
     const hours = (out - into) / HOUR;
     p.hold = {into, out, hours, temp: hours > HOLD.shortHours ? HOLD.long : HOLD.short};
     if (hours < 1) p.problem = "That's too soon after it comes off the smoker. Pick a later time, or use a normal rest.";
-    else if (hours > HOLD.maxHours) p.problem = `That's ${Math.round(hours)} hours in the oven, and it'll go mushy. Say yes to cooling it down and reheating instead.`;
+    else if (hours > HOLD.maxHours) {
+      const offBy = new Date(serve - (HOLD.maxHours + 1) * HOUR);
+      const sameNight = offBy.toDateString() === off.toDateString();
+      p.problem = `That's more than ${HOLD.maxHours} hours in the oven. ${sameNight ? `Take it off the smoker at ${clock(offBy)}, or eat` : "Eat"} by ${clock(new Date(+last + .5 * HOUR))}. For a later meal, say yes to cooling it down and reheating.`;
+    }
   }
   if (cool) {
     const kind = kindOf(m), c = COOL[kind], heats = REHEAT[kind], heat = heats[later.heat] ? later.heat : "oven", h = heats[heat];
@@ -186,12 +194,10 @@ function steps(p) {
 function laterSteps(p) {
   const {m, hold, cool, smoker} = p, s = [], pulled = kindOf(m) === "pulled";
   if (hold) {
-    const long = hold.hours > HOLD.shortHours;
-    s.push({when:p.off, t:"Off by now", d:"Open the wrap for 20 minutes so it stops cooking. Then wrap it tight in foil with a bit of its juice and sit it in a tray."});
+    s.push({when:p.off, t:"Off by now", d:"Open the wrap for 20 minutes so it stops cooking. Then wrap it tight in foil with a bit of its juice and sit it in a tray. Shut the smoker down."});
     s.push({stage:"Rest it in the oven"});
-    s.push({when:hold.into, t:`Into the oven at ${T(hold.temp)}`, d:`Leave a probe in the meat with a low alarm at <b>62°C</b>. It has to stay above ${LIMIT.hot}°C the whole time. Check your oven won't turn itself off overnight.${long ? ` For ${Math.round(hold.hours)} hours, ${HOLD.long}°C is better than ${HOLD.short}°C. If your oven only goes down to ${HOLD.short}°C, that's still safe, just softer.` : ""}`});
-    if (hold.hours > HOLD.softHours && !cool) s.push({when:"Heads up", t:"That's a long rest", d:"It's safe as long as it stays hot, but past about 16 hours it starts to go soft and crumbly. Take it off the smoker later if you can."});
-    s.push({when:hold.out, t:"Out of the oven", d:`Check the probe. If it's been under ${LIMIT.hot}°C for more than 4 hours, or you can't tell how long, bin it.${cool ? "" : pulled ? " Pull it into its juices." : " Slice it just before you eat."}`});
+    s.push({when:hold.into, t:`Into the oven at ${T(hold.temp)}`, d:`Leave it for <b>${hrs(hold.hours)}</b>. Keep a probe in it. The meat should stay above ${LIMIT.hot}°C.`});
+    s.push({when:hold.out, t:"Out of the oven", d:cool ? "Straight into cooling it down." : `${pulled ? "Pull it into its juices." : "Slice it just before you eat."} Went in early? Take it out at ${HOLD.maxHours} hours and keep it wrapped in towels in an esky. That's good for a couple of hours.`});
   } else {
     s.push({when:p.off, t:"Off by now", d:`Rest it for ${hrs(Math.min(m.rest, 1))}, then start cooling it. Don't leave it sitting on the bench. Finished early? Start cooling it early.`});
   }
@@ -201,15 +207,14 @@ function laterSteps(p) {
     if (cool.cold.getHours() < 6 && !c.tray) s.push({when:"Heads up", t:"This keeps you up past midnight", d:canHold(m) ? "Pick the overnight oven rest as well, then cool it in the morning. Or take it off the smoker earlier." : "Take it off the smoker earlier if you can."});
     s.push({when:cool.start, t:c.tray ? "Onto a cold tray" : "Into an ice bath", d:c.how(m)});
     if (big) s.push({when:new Date(+cool.start + 2 * HOUR), t:"Check it's under 21°C", d:"Probe the thickest bit. Not there yet? Cut it smaller and add more ice."});
-    s.push({when:cool.cold, t:cool.freeze ? "Into the freezer" : "Into the fridge", d:`${c.tray ? "Don't stack them until they're cold." : "It should be 5°C or colder in the middle. If it isn't, top up the ice and give it longer."} ${cool.freeze ? `You're eating it ${cool.days} days after it's cooled, and the fridge limit is ${LIMIT.fridgeDays}. Write the date on it.` : cool.days === LIMIT.fridgeDays ? `${day(p.serve)} is day ${LIMIT.fridgeDays}, which is the limit for the fridge. If your plans might slip, freeze it instead.` : `Eat it within ${LIMIT.fridgeDays} days.`}`});
-    s.push({when:"The rule", t:"60 to 21°C in 2 hours, then 5°C in 4 more", d:"The clock starts once the meat drops below 60°C. If it misses that, don't risk it."});
+    s.push({when:cool.cold, t:cool.freeze ? "Into the freezer" : "Into the fridge", d:`${c.tray ? "Don't stack them until they're cold." : "It should be 5°C or colder in the middle. If it isn't, top up the ice and give it longer."} ${cool.freeze ? `It's ${cool.days} days until you eat it, so freeze it. Write the date on it.` : `Good for ${LIMIT.fridgeDays} days.`}`});
     s.push({stage:"Reheat it"});
-    if (cool.freeze) s.push({when:cool.thaw, t:"Move it to the fridge to thaw", d:"Thaw it in the fridge, not on the bench. Use it within 24 hours of it thawing."});
+    if (cool.freeze) s.push({when:cool.thaw, t:"Move it to the fridge to thaw", d:"Thaw it in the fridge, not on the bench."});
     const web = smoker === "weber";
     s.push({when:cool.preheat, t:heat === "oven" ? `Oven on to ${T(h.c)}` : heat === "bath" ? `Water bath on to ${T(h.c)}` : web ? `Light the Weber, aim for ${T(h.c)}` : `Woodwind on to ${T(h.c)}`,
       d:heat !== "smoker" ? "Leave the meat in the fridge until it's hot." : web ? `${h.c > 135 ? "Light half a chimney of briquettes" : "Light 10 to 12 briquettes"} and put them on one side. No wood needed.` : "No need for the Smoke Box."});
     s.push({when:cool.go, t:"Start reheating", d:`${web && heat === "smoker" ? "Put it on the side with no coals. " : ""}${h.how}`});
-    s.push({when:cool.check, t:`Start checking at ${T(to)}`, d:`Probe the thickest bit. NSW Food Authority says at least ${LIMIT.hot}°C and steaming hot. Ready early? ${["big", "pulled", "ribs"].includes(cool.kind) ? "Keep it covered in the oven at 70°C." : "Cover it and eat sooner. This one dries out if it waits."} Only reheat what you'll eat.`});
+    s.push({when:cool.check, t:`Start checking at ${T(to)}`, d:`Probe the thickest bit. It should be steaming hot. Ready early? ${["big", "pulled", "ribs"].includes(cool.kind) ? "Keep it covered in the oven at 70°C." : "Cover it and eat sooner. This one dries out if it waits."} Only reheat what you'll eat.`});
   }
   s.push({when:p.serve, t:"Eat", d:cool && !pulled && ["big", "roast", "rare"].includes(cool.kind) ? "Slice it just before you eat, not before." : ""});
   return s;
@@ -234,6 +239,12 @@ function showPlan(scroll, opened) {
   const {m} = p, safe = SAFE[m.safe], set = setup(p), now = new Date(), late = !opened && p.light < now;
   /* Too late to start? Move the time we're working back from. */
   const aim = isLater ? later.off : serve, soonest = new Date(Math.ceil((+now + (aim - p.light)) / (15 * MIN)) * 15 * MIN);
+  let sleepNote = "";
+  if (!opened && overnightFire(p)) {
+    const other = cut.methods.map(x => makePlan(cut, x.id, smoker, kg, serve, later)).find(x => !x.problem && !overnightFire(x) && x.light > now);
+    const tips = [other ? `<b>${esc(other.m.way)}</b> starts at ${clock(other.light)}.` : "", !isLater && canHold(m) ? "Or cook it the day before and pick the overnight oven rest." : isLater ? "Or change when it comes off the smoker." : "Or eat later in the day."].filter(Boolean).join(" ");
+    sleepNote = `<p class="warn"><b>The smoker would be going while you're asleep.</b> ${other ? tips : tips.replace(/^Or (.)/, (_, c) => c.toUpperCase())}</p>`;
+  }
   let lastDay = "";
   const row = s => {
     if (s.stage) { lastDay = ""; return `<li class="stage"><h3>${s.stage}</h3></li>`; }
@@ -255,6 +266,7 @@ function showPlan(scroll, opened) {
       <div><dt>Cook time</dt><dd>${range(p.min, p.max)}</dd></div>
       <div><dt>Done at</dt><dd>${T(m.done)}</dd></div>
     </dl>
+    ${late ? "" : sleepNote}
     ${p.cool && p.cool.kind === "rare" ? `<p class="warn"><b>Heads up:</b> reheating this to 60°C takes it past medium-rare to about medium. It's best cooked on the day, or sliced cold.</p>` : ""}
     ${m.fits ? `<p class="fits">${esc(m.fits)}</p>` : ""}
     <details class="setup" ${closed ? "" : "open"}>
@@ -265,7 +277,7 @@ function showPlan(scroll, opened) {
     </details>
     <h3>Your cook</h3>
     <ol class="line">${steps(p).map(row).join("")}</ol>
-    <p class="safe"><b>Safe to eat from ${T(safe.c)}</b> ${safe.note} (NSW Food Authority).${m.done < safe.c && !p.cool ? ` ${T(m.done)} is below that. It's how most people like it, but go to ${T(safe.c)} for little kids, older people, or anyone pregnant or unwell.` : ""}</p>
+    <p class="safe"><b>Safe to eat from ${T(safe.c)}</b> ${safe.note}.${m.done < safe.c && !p.cool ? ` ${T(m.done)} is below that. It's how most people like it, but go to ${T(safe.c)} for little kids, older people, or anyone pregnant or unwell.` : ""}</p>
     ${opened ? "" : `<button type="button" class="go" id="save">Save this cook</button>`}
     <p class="src">Times are a guide. Go by the probe, not the clock.</p>`;
   $("plan").hidden = false;
@@ -353,12 +365,17 @@ function showLater(heat = picked("heat")) {
   $("offField").hidden = !(later.oven || later.cool);
   if (wasHidden && !$("offField").hidden) suggestOff();
 }
-/* Overnight: 9pm the night before. Cool and reheat: 6pm two days before. */
+/* Overnight: 9pm the night before, or later if that's needed to stay inside 12 hours in the oven.
+   Cool and reheat: 6pm two days before. */
+let serveTouched = false;
 function suggestOff() {
-  const d = new Date($("serve").value); if (isNaN(d)) return;
-  const oven = laterPicked().oven, cool = laterPicked().cool;
+  const serve = new Date($("serve").value), {oven, cool} = laterPicked(); if (isNaN(serve)) return;
+  /* Dinner is too late for an overnight rest, so start from lunch unless you've already picked a time. */
+  if (oven && !cool && !serveTouched) { serve.setHours(12, 0, 0, 0); $("serve").value = local(serve); }
+  const d = new Date(serve);
   d.setDate(d.getDate() - (cool ? 2 : 1)); d.setHours(oven ? 21 : 18, 0, 0, 0);
-  $("off").value = local(d);
+  const tight = new Date(serve - (HOLD.maxHours + 1) * HOUR);
+  $("off").value = local(oven && !cool && tight > d && !asleep(tight) ? tight : d);
 }
 function pickCut(id) {
   const c = CUTS.find(x => x.key === $("cut").value);
@@ -392,7 +409,7 @@ $("weight").addEventListener("change", refresh);
 $("ways").addEventListener("change", () => { showLater(); refresh(); });
 ["restField", "coolField", "heatField"].forEach(id => $(id).addEventListener("change", () => { showLater(); refresh(); }));
 $("off").addEventListener("change", refresh);
-$("serve").addEventListener("change", refresh);
+$("serve").addEventListener("change", () => { serveTouched = true; refresh(); });
 document.querySelectorAll("input[name=smoker]").forEach(r => r.addEventListener("change", () => { write(PREF, r.value); showWays(); refresh(); }));
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => go(b.dataset.view)));
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

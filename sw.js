@@ -1,6 +1,6 @@
-const CACHE = "tims-smoke-pit-v2.2";
+const CACHE = "tims-smoke-pit-v2.3";
 /* When you change files, bump the version here AND in index.html, so old and new files never mix. */
-const FILES = ["./", "index.html", "styles.css?v=2.2", "methods.js?v=2.2", "later.js?v=2.2", "pit.js?v=2.2", "manifest.json", "icon.svg", "apple-touch-icon.png", "icon-512.png"];
+const FILES = ["./", "index.html", "styles.css?v=2.3", "methods.js?v=2.3", "later.js?v=2.3", "pit.js?v=2.3", "manifest.json", "icon.svg", "apple-touch-icon.png", "icon-512.png"];
 /* Other apps share this web address, so only ever clear our own old caches. */
 const mine = k => k.startsWith("tims-smoke-pit") || k.startsWith("bulls-smoke-lab");
 

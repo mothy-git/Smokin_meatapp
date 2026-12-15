@@ -1,17 +1,13 @@
 {
-  "name": "Bull's Smoke Lab v1.1 \u2014 Pellet Edition",
-  "short_name": "Smoke Lab",
+  "name": "Tim's Smoke Pit",
+  "short_name": "Smoke Pit",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#11110f",
-  "theme_color": "#11110f",
-  "description": "Pellet-smoker cook planner with pitmaster methods, staged smoke plans and cook-management tips.",
+  "background_color": "#14110e",
+  "theme_color": "#14110e",
+  "description": "Plan a cook on the Woodwind Pro 36 or the Weber kettle.",
   "icons": [
-    {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
   ]
 }

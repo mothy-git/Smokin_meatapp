@@ -1,14 +1,10 @@
-# Bull's Smoke Lab v1.1 — Pellet Edition
+# Tim's Smoke Pit
 
-Rebuilt around pellet smoking. Camp Chef / adjustable smoke is the default.
+Plan a cook on the Camp Chef Woodwind Pro 36 or the Weber kettle (57 cm). Pick the smoker, the meat and when you want to eat. It works out when to start and walks you through it.
 
-## Added
-- Three-stage pellet game plan on every cook.
-- Cook-management and rescue tips.
-- Big Don's staged brisket profile and long-hold principles.
-- Big Don-style local foil heat shield under a hot section.
-- Schueys BBQ small brisket, pulled pork collar, St Louis ribs and hot-and-fast beef ribs.
-- Dedicated Pellet Playbook tab.
+- `cuts.js`: every cut, with temps, times and wrap points. Change numbers here.
+- `app.js`: the planner, smoker setup steps and saved cooks.
+- `sw.js`: makes it work offline. Bump the version in `CACHE` when you change files.
+- `SOURCES.md`: where the numbers come from.
 
-## GitHub update
-Replace the files in your existing Smoke Lab repo with all files from this folder, then commit. GitHub Pages will redeploy automatically.
+Saved cooks live on the phone, not in GitHub. They're stored under the old name (`bullSmokeCooks`) so cooks saved before the rename still show up.

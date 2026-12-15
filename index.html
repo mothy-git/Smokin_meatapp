@@ -1,181 +1,65 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-AU">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#11110f">
-  <meta name="description" content="Bull's Smoke Lab — smoking meat cook planner and pitmaster method library.">
-  <title>Bull's Smoke Lab v1.1 — Pellet Edition</title>
+  <meta name="theme-color" content="#14110e">
+  <meta name="description" content="Tim's Smoke Pit: plan a cook on the Woodwind Pro 36 or the Weber kettle.">
+  <meta name="apple-mobile-web-app-title" content="Smoke Pit">
+  <title>Tim's Smoke Pit</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark">B</div>
-      <div>
-        <h1>BULL'S SMOKE LAB</h1>
-        <p>MEAT • FIRE • TIME</p>
-      </div>
-    </div>
-    <button id="unitToggle" class="ghost-btn" aria-label="Toggle units">°C / kg</button>
+    <h1>Tim's Smoke Pit</h1>
+    <nav class="tabs" aria-label="Main">
+      <button type="button" data-view="cook" aria-current="page">Cook</button>
+      <button type="button" data-view="saved">My cooks</button>
+    </nav>
   </header>
 
   <main>
-    <section id="planner" class="view active">
-      <div class="hero">
-        <div>
-          <span class="eyebrow">COOK PLANNER</span>
-          <h2>Build the cook backwards from dinner.</h2>
-          <p>Choose the cut and pitmaster method. This edition translates it for a pellet smoker, including smoke-stage settings, heat protection, cook management, target cues and when to start.</p>
-        </div>
-      </div>
+    <section id="cook" class="view">
+      <form id="form" class="form">
+        <fieldset class="smokers">
+          <legend>Which smoker?</legend>
+          <label><input type="radio" name="smoker" value="pellet" checked><span><b>Woodwind Pro&nbsp;36</b><small>Pellets + Smoke Box</small></span></label>
+          <label><input type="radio" name="smoker" value="weber"><span><b>Weber kettle</b><small>Charcoal</small></span></label>
+        </fieldset>
 
-      <div class="panel form-panel">
         <div class="field">
-          <label for="protein">Protein</label>
-          <select id="protein"></select>
-        </div>
-        <div class="field">
-          <label for="cut">Cut</label>
+          <label for="cut">What are you cooking?</label>
           <select id="cut"></select>
         </div>
-        <div class="field">
-          <label for="method">Method</label>
-          <select id="method"></select>
-          <small id="methodBadge"></small>
-        </div>
-        <div class="field">
-          <label for="cooker">Pellet smoker</label>
-          <select id="cooker">
-            <option value="campchef" selected>Camp Chef / adjustable smoke</option>
-            <option value="generic-pellet">Generic pellet smoker</option>
-            <option value="traeger">Traeger / Super Smoke style</option>
-            <option value="pitboss">Pit Boss style</option>
-          </select>
-          <small>All methods below are translated for pellet heat and airflow.</small>
-        </div>
-        <div class="field">
-          <label for="weight">Raw weight</label>
-          <div class="input-suffix"><input id="weight" type="number" min="0.1" step="0.1" value="5"><span id="weightUnit">kg</span></div>
-        </div>
-        <div class="field">
-          <label for="serveTime">Serve time</label>
-          <input id="serveTime" type="datetime-local">
-        </div>
-        <div class="field">
-          <label for="buffer">Planning buffer</label>
-          <div class="input-suffix"><input id="buffer" type="number" min="0" max="8" step="0.5" value="1.5"><span>hr</span></div>
-        </div>
-        <div class="field">
-          <label for="restChoice">Rest / hold</label>
-          <select id="restChoice">
-            <option value="method">Use method recommendation</option>
-            <option value="1">1 hour</option>
-            <option value="2">2 hours</option>
-            <option value="4">4 hours</option>
-            <option value="8">8 hours</option>
-            <option value="12">12 hours</option>
-          </select>
-        </div>
-        <button id="buildPlan" class="primary-btn">BUILD MY COOK</button>
-      </div>
 
-      <div id="cookOutput" class="hidden"></div>
+        <div class="field" id="weightField">
+          <label for="weight">Weight (kg)</label>
+          <input id="weight" type="number" inputmode="decimal" min="0.3" max="15" step="0.1">
+        </div>
+
+        <div class="field" id="serveField">
+          <label for="serve">When do you want to eat?</label>
+          <input id="serve" type="datetime-local">
+        </div>
+
+        <button class="go" type="submit">Plan my cook</button>
+      </form>
+
+      <div id="plan" hidden></div>
     </section>
 
-    <section id="library" class="view">
-      <div class="section-head">
-        <span class="eyebrow">MEAT LIBRARY</span>
-        <h2>Pick a cut. See every method.</h2>
-        <input id="librarySearch" class="search" type="search" placeholder="Search brisket, lamb, wings...">
-      </div>
-      <div id="libraryGrid" class="card-grid"></div>
-    </section>
-
-    <section id="pitmasters" class="view">
-      <div class="section-head">
-        <span class="eyebrow">METHOD SOURCES</span>
-        <h2>The cooks behind the profiles.</h2>
-        <p class="muted">Named profiles are paraphrased cook systems tied to source material. Smoke Lab Standard profiles are our practical baselines, not endorsements or official recipes.</p>
-      </div>
-      <div id="pitmasterGrid" class="card-grid"></div>
-    </section>
-
-
-    <section id="tips" class="view">
-      <div class="section-head"><span class="eyebrow">PELLET PLAYBOOK</span><h2>Manage the cook, not just the temperature.</h2><p class="muted">Practical pellet-smoker adaptations, with named pitmaster tips identified where directly sourced.</p></div>
-      <div class="card-grid">
-        <article class="pit-card"><span class="eyebrow">SMOKE EARLY</span><h3>Use the low-temp window</h3><p>Pellet smoke is strongest at lower settings. For big cuts, start around 105–115°C with a high smoke setting where available, then step up after bark development starts.</p></article>
-        <article class="pit-card"><span class="eyebrow">RADIANT HEAT</span><h3>Protect the underside</h3><p>Pellet pits heat from underneath. Use the upper rack for long cooks when practical, keep the protected/fat side toward the heat, and locally shield hot sections with foil.</p></article>
-        <article class="pit-card"><span class="eyebrow">BIG DON-STYLE TRICK</span><h3>Foil only the hot section</h3><p>If the thick/fatty end is copping more heat or getting too dark, slide a loose sheet of foil underneath that section only. It is a heat shield, not a wrap.</p></article>
-        <article class="pit-card"><span class="eyebrow">BARK</span><h3>Wrap on appearance</h3><p>If the bark wipes off with a finger, it is not ready. Internal temperature is only a checkpoint.</p></article>
-        <article class="pit-card"><span class="eyebrow">PELLET SWINGS</span><h3>Stop chasing every spike</h3><p>Pellet-feed cycles create normal temperature movement. Judge the trend, not every short spike on the graph.</p></article>
-        <article class="pit-card"><span class="eyebrow">HOPPER</span><h3>Do the boring stuff first</h3><p>Use dry food-grade pellets, clean the burn/grease system as required and load enough fuel for the whole overnight window.</p></article>
-        <article class="pit-card"><span class="eyebrow">REST / HOLD</span><h3>Finish early on purpose</h3><p>Large BBQ cuts are easier to hold than rush. A controlled hot hold can improve brisket dramatically.</p></article>
-        <article class="pit-card"><span class="eyebrow">SPRITZ</span><h3>Only fix a problem</h3><p>Spritz dry edges after bark starts setting. Do not repeatedly cool and wash the surface just because the clock says so.</p></article>
-      </div>
-      <div class="panel prose" style="margin-top:14px"><h3>When the cook goes pear-shaped</h3>
-        <div class="rescue-row"><strong>Running late</strong><span>Once bark is set and the meat is wrapped/boated, lift the pellet pit to roughly 145–150°C. You are no longer chasing extra smoke.</span></div>
-        <div class="rescue-row"><strong>Finished early</strong><span>Vent briefly to stop hard carryover, then move to a safe controlled hot hold.</span></div>
-        <div class="rescue-row"><strong>Edge getting dark</strong><span>Shield only that section from below with foil. Move to an upper rack if available.</span></div>
-        <div class="rescue-row"><strong>Bark too soft</strong><span>Open the wrap or convert to a foil boat late in the cook to dry and reset the surface.</span></div>
-        <div class="rescue-row"><strong>Stalled</strong><span>If timing is fine, leave it alone. If dinner is in danger, wrap once bark is ready and raise pit temperature.</span></div>
-        <div class="rescue-row"><strong>Weak smoke</strong><span>Next cook, spend more of the early unwrapped phase at a lower/high-smoke setting.</span></div>
-      </div>
-    </section>
-
-    <section id="saved" class="view">
-      <div class="section-head">
-        <span class="eyebrow">MY COOKS</span>
-        <h2>Saved plans and notes.</h2>
-      </div>
+    <section id="saved" class="view" hidden>
+      <h2>My cooks</h2>
       <div id="savedList"></div>
-    </section>
-
-    <section id="safety" class="view">
-      <div class="section-head">
-        <span class="eyebrow">FOOD SAFETY</span>
-        <h2>Safe minimum ≠ BBQ finish temperature.</h2>
-      </div>
-      <div class="panel prose">
-        <h3>Australian safety baseline</h3>
-        <p>Use a probe thermometer. NSW Food Authority lists <strong>74°C for poultry</strong>, <strong>71°C for mince and sausages</strong>, <strong>63°C plus a 3-minute rest for medium-rare whole-muscle beef/lamb/pork</strong>, and <strong>63°C for fish</strong>. FSANZ also treats roughly <strong>5–60°C</strong> as the food-temperature danger zone for potentially hazardous foods.</p>
-        <p>Low-and-slow BBQ cuts such as brisket, pork shoulder and beef ribs are normally taken much hotter than the safety minimum because collagen and fat still need time and heat to render. The app therefore shows both the safety floor and the <strong>quality finish cue</strong>.</p>
-        <div class="warning">
-          <strong>Important:</strong> Finish temperature is a guide. For collagen-heavy cuts, tenderness is the final test. For poultry, mince and sausage, do not cook below the safe minimum.
-        </div>
-        <div class="source-list">
-          <a href="https://www.foodauthority.nsw.gov.au/consumer/food-at-home/cooking-temperatures" target="_blank" rel="noopener">NSW Food Authority — Cooking temperatures</a>
-          <a href="https://www.foodstandards.gov.au/sites/default/files/2023-10/temperature%20of%20food_Final.pdf" target="_blank" rel="noopener">Food Standards Australia New Zealand — temperature control</a>
-        </div>
-      </div>
     </section>
   </main>
 
-  <nav class="bottom-nav" aria-label="Primary navigation">
-    <button data-view="planner" class="active">Planner</button>
-    <button data-view="library">Meats</button>
-    <button data-view="pitmasters">Methods</button>
-    <button data-view="tips">Tips</button>
-    <button data-view="saved">Cooks</button>
-    <button data-view="safety">Safety</button>
-  </nav>
+  <div id="toast" role="status" aria-live="polite"></div>
 
-  <template id="methodCardTemplate">
-    <article class="method-card">
-      <div class="card-top">
-        <span class="tag source-tag"></span>
-        <span class="tag temp-tag"></span>
-      </div>
-      <h4></h4>
-      <p class="method-desc"></p>
-      <div class="mini-grid"></div>
-      <a class="source-link" target="_blank" rel="noopener">View source ↗</a>
-    </article>
-  </template>
-
+  <script src="cuts.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

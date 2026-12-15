@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=2.3">
+  <link rel="stylesheet" href="styles.css?v=3.0">
 </head>
 <body>
   <header class="topbar">
@@ -24,8 +24,13 @@
   <main>
     <section id="cook" class="view">
       <form id="form" class="form">
+        <div id="meats" hidden>
+          <p class="label">Your meats</p>
+          <ul id="meatList"></ul>
+        </div>
+
         <fieldset class="pair">
-          <legend>Which smoker?</legend>
+          <legend id="which">Which smoker?</legend>
           <label><input type="radio" name="smoker" value="pellet" checked><span><b>Woodwind Pro&nbsp;36</b><small>Pellets + Smoke Box</small></span></label>
           <label><input type="radio" name="smoker" value="weber"><span><b>Weber kettle</b><small>Charcoal + SnakePit</small></span></label>
         </fieldset>
@@ -70,9 +75,11 @@
         <div class="field" id="serveField">
           <label for="serve">When do you want to eat?</label>
           <input id="serve" type="datetime-local">
+          <p class="hint" id="sameMeal" hidden>Same time for all of them.</p>
         </div>
 
-        <button class="go" type="submit">Plan my cook</button>
+        <button class="more" type="button" id="add">Add another meat</button>
+        <button class="go" type="submit" id="go">Plan my cook</button>
       </form>
 
       <div id="plan" hidden></div>
@@ -86,8 +93,9 @@
 
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <script src="methods.js?v=2.3"></script>
-  <script src="later.js?v=2.3"></script>
-  <script src="pit.js?v=2.3"></script>
+  <script src="methods.js?v=3.0"></script>
+  <script src="later.js?v=3.0"></script>
+  <script src="many.js?v=3.0"></script>
+  <script src="pit.js?v=3.0"></script>
 </body>
 </html>

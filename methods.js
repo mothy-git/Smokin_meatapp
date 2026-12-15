@@ -14,6 +14,7 @@
 const SAFE = {
   whole:  {c:63, note:"plus a 3 minute rest"},
   poultry:{c:74, note:"in the thickest part"},
+  cooked: {c:60, note:"right through. It's already cooked, so you're only heating it"},
   mince:  {c:71, note:"right through the middle"},
   fish:   {c:63, note:"in the thickest part"}
 };
@@ -122,6 +123,14 @@ const CUTS = [
   prep:"Score the fat. Season well with salt.", methods:[
   {id:"low", name:"Low and slow", blurb:"More smoke. The skin won't crackle.", pit:121, perKg:[.8,1.3], rest:.4, done:71, cue:"This one's for slicing, not pulling."},
   {id:"roast", name:"Hot roast", blurb:"Better skin, less smoke.", pit:163, perKg:[.7,1], rest:.4, done:71, cue:"This one's for slicing, not pulling."}]},
+{key:"cooked-ham", group:"Pork", name:"Ham (already cooked)", safe:"cooked", wood:"Cherry or oak", kg:5.5,
+  prep:"Get a bone-in ham that isn't sliced. Peel the rind off and keep the fat on. Score the fat in a diamond pattern. Mix a glaze of maple syrup, BBQ sauce, hot honey, black cherry jam and brown sugar. There's honey in it, so it's not for babies under 1.", methods:[
+  {id:"pulled", name:"Pulled, with pineapple", blurb:"Sticky glaze, then cooked until it falls apart.", pit:135, perKg:[.55,.8], base:3, rest:.25, flex:true, onNote:"Sit the ham on a rack in a deep foil tray, so you catch the drips for later. Brush it with glaze.",
+    mid:{after:.5, t:"Keep glazing", d:"Brush on more glaze every 30 minutes until it's dark and sticky."},
+    wrapAfter:2.5, wrapT:"Cover it", wrap:"lift the rack out and sit the ham in its drippings. Pour a cup of hot pineapple juice into the bottom of the tray, not over the glaze. Cover it tight with foil",
+    done:93, cue:"The probe should slide to the bottom with no push.", restNote:"Crack the foil open while it rests. Pull the bone out, shred it and mix it through the juices. Taste the juice first, because it can be salty."},
+  {id:"glazed", name:"Glazed, for slicing", blurb:"The Christmas classic. Warm, with a sticky outside.", pit:121, perKg:[.55,.75], rest:.4,
+    done:60, cue:"Brush on glaze every 20 minutes for the last hour. You're only warming it through, so don't take it much further."}]},
 /* ---------- LAMB ---------- */
 {key:"lamb-shoulder", group:"Lamb", name:"Pulled lamb shoulder", safe:"whole", wood:"Oak or cherry", kg:2,
   prep:"Season with salt, pepper, garlic and rosemary.", methods:[

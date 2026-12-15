@@ -11,12 +11,13 @@ const KIND = {
   "beef-back-ribs":"ribs", "st-louis":"ribs", "baby-back":"ribs", "spare-ribs":"ribs", "lamb-ribs":"ribs",
   chuck:"pulled", "pork-butt":"pulled", "lamb-shoulder":"pulled", "goat-shoulder":"pulled",
   "tri-tip":"rare", picanha:"rare", "rib-roast":"rare", "lamb-leg":"rare", "lamb-rack":"rare",
-  "pork-loin":"roast", "pork-tenderloin":"roast", "fresh-ham":"roast", "turkey-breast":"roast", meatloaf:"roast", venison:"roast", kangaroo:"roast",
+  "cooked-ham":"pulled", "pork-loin":"roast", "pork-tenderloin":"roast", "fresh-ham":"roast", "turkey-breast":"roast", meatloaf:"roast", venison:"roast", kangaroo:"roast",
   "pork-chops":"pieces", "pork-steak":"pieces", "chicken-thighs":"pieces", wings:"pieces", sausage:"pieces",
   "whole-chicken":"bird", turkey:"bird", duck:"bird", salmon:"fish", trout:"fish"
 };
 function kindOf(m) {
   const k = KIND[m.key] || "big";
+  if (m.key === "cooked-ham" && m.done < 88) return "roast";
   return k === "rare" && m.done >= 88 ? (m.key === "lamb-leg" ? "pulled" : "big") : k;
 }
 /* Only the big soft cuts get better with a night in the oven. */

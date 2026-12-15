@@ -34,6 +34,17 @@ Carried over from version 1.1, not checked again:
 
 Everything else is a standard starting point worked out from the usual temp for that cut.
 
+## Several meats at once
+
+- Meats on the same smoker share one temp. Times are stretched or shrunk to suit, worked out from the low and hot versions of the same cuts in `methods.js`. It's an estimate, so go by the probe.
+- The shared temp never moves a method more than 20°C, or 15°C for timed ones like 3-2-1. Poultry never shares below 121°C.
+- How much fits on each smoker is a rough guess, not a measurement.
+
+## Pineapple ham
+
+- Pulled ham: from the pigandroosterbbq reel (https://www.instagram.com/reel/DR4FZyJEQvI/), worked out from a screen recording. 135°C, glaze for 2 to 3 hours, cover with hot pineapple juice, about 6 hours all up.
+- Glazed ham for slicing: standard starting point.
+
 ## Food safety
 - NSW Food Authority cooking temperatures: https://www.foodauthority.nsw.gov.au/consumer/food-at-home/cooking-temperatures
   (74°C poultry, 71°C mince and sausages, 63°C plus a 3 minute rest for whole cuts. The 63°C for fish is carried over from version 1.1.)
